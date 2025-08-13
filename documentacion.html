@@ -1,0 +1,988 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Task Management API Documentation</title>
+    <link rel="stylesheet" type="text/css" href="https://unpkg.com/swagger-ui-dist@4.15.5/swagger-ui.css" />
+    <style>
+        /* Estilos personalizados del proyecto */
+        .swagger-ui .topbar { display: none }
+        .swagger-ui .info { margin: 20px 0 }
+        .swagger-ui .info .title { color: #3b82f6; font-size: 2rem; }
+        .swagger-ui .info .description { font-size: 1rem; line-height: 1.6; }
+        .swagger-ui .scheme-container { background: #f8fafc; padding: 15px; border-radius: 8px; margin: 20px 0; }
+        .swagger-ui .auth-wrapper { background: #fef3c7; padding: 15px; border-radius: 8px; margin: 20px 0; }
+        
+        /* Estilos adicionales para mejor presentación */
+        body { margin: 0; padding: 0; }
+        .swagger-ui .wrapper { max-width: 1200px; margin: 0 auto; }
+        .swagger-ui .info h1 { margin-bottom: 10px; }
+        .swagger-ui .info .description p { margin: 10px 0; }
+        .swagger-ui .info .description ul { margin: 10px 0; padding-left: 20px; }
+        .swagger-ui .info .description li { margin: 5px 0; }
+    </style>
+</head>
+<body>
+    <div id="swagger-ui"></div>
+    
+    <script src="https://unpkg.com/swagger-ui-dist@4.15.5/swagger-ui-bundle.js"></script>
+    <script src="https://unpkg.com/swagger-ui-dist@4.15.5/swagger-ui-standalone-preset.js"></script>
+    
+    <script>
+        // Especificación completa de la API extraída del servidor
+        const swaggerSpec = {
+            "openapi": "3.0.0",
+            "info": {
+                "title": "Task Management API",
+                "version": "1.0.0",
+                "description": `
+## 📚 API para gestión de tareas, horarios y recordatorios de estudiantes
+
+Esta API permite a los estudiantes gestionar sus tareas académicas, horarios de clases y recordatorios importantes.
+
+### 🔐 Autenticación
+1. **Registrarse** usando \`/api/auth/register\`
+2. **Iniciar sesión** usando \`/api/auth/login\`
+3. **Usar el user.id** obtenido del login en el header \`user-id\` para todas las demás operaciones
+
+### 📋 Funcionalidades
+- ✅ Gestión completa de tareas (CRUD)
+- 📅 Administración de horarios académicos
+- 🔔 Sistema de recordatorios
+- 🔍 Búsqueda flexible por título y otros campos
+
+### 🎯 Identificación por Títulos
+- **Tareas, Horarios y Recordatorios** se identifican por sus **títulos únicos**
+- **Usuarios** se identifican por su ID interno (solo para autenticación)
+- Todas las operaciones CRUD usan títulos como identificadores principales
+
+### 🚀 Cómo empezar
+1. Registra un usuario en la sección **Authentication**
+2. Haz login para obtener tu información de usuario
+3. Usa el \`user.id\` en el header \`user-id\` de las demás peticiones
+4. Crea, busca, actualiza y elimina elementos usando sus títulos
+                `,
+                "contact": {
+                    "name": "API Support",
+                    "email": "support@taskmanager.com"
+                },
+                "license": {
+                    "name": "MIT",
+                    "url": "https://opensource.org/licenses/MIT"
+                }
+            },
+            "servers": [
+                {
+                    "url": "http://localhost:3000/api",
+                    "description": "Servidor local"
+                }
+            ],
+            "components": {
+                "securitySchemes": {
+                    "UserAuth": {
+                        "type": "apiKey",
+                        "in": "header",
+                        "name": "user-id",
+                        "description": "ID del usuario obtenido del endpoint de login (user.id)"
+                    }
+                },
+                "schemas": {
+                    "User": {
+                        "type": "object",
+                        "description": "Información del usuario (sin datos sensibles)",
+                        "properties": {
+                            "name": { "type": "string", "example": "Juan Pérez" },
+                            "email": { "type": "string", "example": "juan@esii.edu" },
+                            "studentId": { "type": "string", "example": "EST001" },
+                            "createdAt": { "type": "string", "format": "date-time" },
+                            "updatedAt": { "type": "string", "format": "date-time" }
+                        }
+                    },
+                    "Task": {
+                        "type": "object",
+                        "description": "Tarea académica identificada por título único",
+                        "properties": {
+                            "title": { "type": "string", "example": "Estudiar para examen", "description": "Título único de la tarea" },
+                            "description": { "type": "string", "example": "Repasar capítulos 1-5" },
+                            "priority": { "type": "string", "enum": ["low", "medium", "high"], "example": "high" },
+                            "completed": { "type": "boolean", "example": false },
+                            "dueDate": { "type": "string", "format": "date", "example": "2024-01-15" },
+                            "createdAt": { "type": "string", "format": "date-time" },
+                            "updatedAt": { "type": "string", "format": "date-time" }
+                        }
+                    },
+                    "Schedule": {
+                        "type": "object",
+                        "description": "Horario académico identificado por título único",
+                        "properties": {
+                            "title": { "type": "string", "example": "Clase de Matemáticas", "description": "Título único del horario" },
+                            "description": { "type": "string", "example": "Álgebra lineal - Aula 201" },
+                            "subject": { "type": "string", "example": "Matemáticas" },
+                            "day": {
+                                "type": "string",
+                                "enum": ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"],
+                                "example": "Lunes"
+                            },
+                            "startTime": { "type": "string", "pattern": "^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$", "example": "08:00" },
+                            "endTime": { "type": "string", "pattern": "^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$", "example": "10:00" },
+                            "completed": { "type": "boolean", "example": false },
+                            "createdAt": { "type": "string", "format": "date-time" },
+                            "updatedAt": { "type": "string", "format": "date-time" }
+                        }
+                    },
+                    "Reminder": {
+                        "type": "object",
+                        "description": "Recordatorio identificado por título único",
+                        "properties": {
+                            "title": { "type": "string", "example": "Examen de Física", "description": "Título único del recordatorio" },
+                            "description": { "type": "string", "example": "No olvidar calculadora" },
+                            "reminderType": {
+                                "type": "string",
+                                "enum": ["exam", "assignment", "meeting", "personal"],
+                                "example": "exam"
+                            },
+                            "dateTime": { "type": "string", "format": "date-time", "example": "2024-01-20T09:00:00Z" },
+                            "completed": { "type": "boolean", "example": false },
+                            "createdAt": { "type": "string", "format": "date-time" },
+                            "updatedAt": { "type": "string", "format": "date-time" }
+                        }
+                    },
+                    "Error": {
+                        "type": "object",
+                        "properties": {
+                            "mensaje": { "type": "string", "example": "Error al procesar la solicitud" }
+                        }
+                    },
+                    "Success": {
+                        "type": "object",
+                        "properties": {
+                            "mensaje": { "type": "string", "example": "Operación completada exitosamente" }
+                        }
+                    }
+                }
+            },
+            "tags": [
+                {
+                    "name": "Authentication",
+                    "description": "Endpoints para registro y autenticación de usuarios"
+                },
+                {
+                    "name": "Tasks",
+                    "description": "Operaciones CRUD para tareas de estudiantes"
+                },
+                {
+                    "name": "Schedules",
+                    "description": "Operaciones CRUD para horarios académicos"
+                },
+                {
+                    "name": "Reminders",
+                    "description": "Operaciones CRUD para recordatorios"
+                }
+            ],
+            "paths": {
+                "/auth/register": {
+                    "post": {
+                        "summary": "Registrar un nuevo usuario",
+                        "description": "Crea una nueva cuenta de usuario en el sistema",
+                        "tags": ["Authentication"],
+                        "requestBody": {
+                            "required": true,
+                            "content": {
+                                "application/json": {
+                                    "schema": {
+                                        "type": "object",
+                                        "required": ["name", "email", "password", "studentId"],
+                                        "properties": {
+                                            "name": {
+                                                "type": "string",
+                                                "description": "Nombre completo del usuario",
+                                                "example": "Juan Pérez",
+                                                "minLength": 2,
+                                                "maxLength": 50
+                                            },
+                                            "email": {
+                                                "type": "string",
+                                                "format": "email",
+                                                "description": "Correo electrónico único del usuario",
+                                                "example": "juan@esii.edu"
+                                            },
+                                            "password": {
+                                                "type": "string",
+                                                "description": "Contraseña del usuario (mínimo 6 caracteres)",
+                                                "example": "123456",
+                                                "minLength": 6
+                                            },
+                                            "studentId": {
+                                                "type": "string",
+                                                "description": "Código único del estudiante",
+                                                "example": "EST001",
+                                                "minLength": 3,
+                                                "maxLength": 20
+                                            }
+                                        }
+                                    },
+                                    "examples": {
+                                        "estudiante_ejemplo": {
+                                            "summary": "Ejemplo de estudiante",
+                                            "value": {
+                                                "name": "María García",
+                                                "email": "maria@esii.edu",
+                                                "password": "password123",
+                                                "studentId": "EST002"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        "responses": {
+                            "201": {
+                                "description": "Usuario registrado exitosamente",
+                                "content": {
+                                    "application/json": {
+                                        "schema": {
+                                            "type": "object",
+                                            "properties": {
+                                                "mensaje": {
+                                                    "type": "string",
+                                                    "example": "Usuario registrado exitosamente"
+                                                },
+                                                "user": {
+                                                    "$ref": "#/components/schemas/User"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            },
+                            "400": {
+                                "description": "Datos de entrada inválidos",
+                                "content": {
+                                    "application/json": {
+                                        "schema": {
+                                            "$ref": "#/components/schemas/Error"
+                                        }
+                                    }
+                                }
+                            },
+                            "500": {
+                                "description": "Error interno del servidor",
+                                "content": {
+                                    "application/json": {
+                                        "schema": {
+                                            "$ref": "#/components/schemas/Error"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "/auth/login": {
+                    "post": {
+                        "summary": "Iniciar sesión",
+                        "description": "Autentica un usuario existente y retorna información de sesión",
+                        "tags": ["Authentication"],
+                        "requestBody": {
+                            "required": true,
+                            "content": {
+                                "application/json": {
+                                    "schema": {
+                                        "type": "object",
+                                        "required": ["email", "password"],
+                                        "properties": {
+                                            "email": {
+                                                "type": "string",
+                                                "format": "email",
+                                                "description": "Correo electrónico del usuario registrado",
+                                                "example": "juan@esii.edu"
+                                            },
+                                            "password": {
+                                                "type": "string",
+                                                "description": "Contraseña del usuario",
+                                                "example": "123456"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        "responses": {
+                            "200": {
+                                "description": "Login exitoso",
+                                "content": {
+                                    "application/json": {
+                                        "schema": {
+                                            "type": "object",
+                                            "properties": {
+                                                "mensaje": {
+                                                    "type": "string",
+                                                    "example": "Login exitoso"
+                                                },
+                                                "user": {
+                                                    "$ref": "#/components/schemas/User"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            },
+                            "400": {
+                                "description": "Credenciales inválidas",
+                                "content": {
+                                    "application/json": {
+                                        "schema": {
+                                            "$ref": "#/components/schemas/Error"
+                                        }
+                                    }
+                                }
+                            },
+                            "404": {
+                                "description": "Usuario no encontrado",
+                                "content": {
+                                    "application/json": {
+                                        "schema": {
+                                            "$ref": "#/components/schemas/Error"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "/tasks/tasks": {
+                    "get": {
+                        "summary": "Obtener todas las tareas del usuario",
+                        "description": "Retorna una lista de todas las tareas asociadas al usuario autenticado",
+                        "tags": ["Tasks"],
+                        "security": [{"UserAuth": []}],
+                        "responses": {
+                            "200": {
+                                "description": "Lista de tareas obtenida exitosamente",
+                                "content": {
+                                    "application/json": {
+                                        "schema": {
+                                            "type": "object",
+                                            "properties": {
+                                                "tasks": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "$ref": "#/components/schemas/Task"
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "post": {
+                        "summary": "Crear una nueva tarea",
+                        "description": "Crea una nueva tarea asociada al usuario autenticado",
+                        "tags": ["Tasks"],
+                        "security": [{"UserAuth": []}],
+                        "requestBody": {
+                            "required": true,
+                            "content": {
+                                "application/json": {
+                                    "schema": {
+                                        "type": "object",
+                                        "required": ["title"],
+                                        "properties": {
+                                            "title": {
+                                                "type": "string",
+                                                "description": "Título único de la tarea",
+                                                "example": "Estudiar para examen"
+                                            },
+                                            "description": {
+                                                "type": "string",
+                                                "description": "Descripción detallada de la tarea",
+                                                "example": "Repasar capítulos 1-5"
+                                            },
+                                            "priority": {
+                                                "type": "string",
+                                                "enum": ["low", "medium", "high"],
+                                                "description": "Nivel de prioridad",
+                                                "example": "high"
+                                            },
+                                            "dueDate": {
+                                                "type": "string",
+                                                "format": "date",
+                                                "description": "Fecha límite para completar la tarea",
+                                                "example": "2024-01-15"
+                                            },
+                                            "completed": {
+                                                "type": "boolean",
+                                                "description": "Estado de completado",
+                                                "example": false
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        "responses": {
+                            "201": {
+                                "description": "Tarea creada exitosamente",
+                                "content": {
+                                    "application/json": {
+                                        "schema": {
+                                            "type": "object",
+                                            "properties": {
+                                                "mensaje": {
+                                                    "type": "string",
+                                                    "example": "La tarea se guardó de forma correcta"
+                                                },
+                                                "task": {
+                                                    "$ref": "#/components/schemas/Task"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "/tasks/tasks/{key}/{value}": {
+                    "get": {
+                        "summary": "Buscar tareas por campo específico",
+                        "description": "Busca tareas usando un campo dinámico y su valor. Se recomienda usar 'title' como campo principal de búsqueda.",
+                        "tags": ["Tasks"],
+                        "security": [{"UserAuth": []}],
+                        "parameters": [
+                            {
+                                "in": "path",
+                                "name": "key",
+                                "required": true,
+                                "schema": {
+                                    "type": "string",
+                                    "enum": ["title", "priority", "completed", "dueDate"]
+                                },
+                                "description": "Campo por el cual buscar (se recomienda 'title')",
+                                "example": "title"
+                            },
+                            {
+                                "in": "path",
+                                "name": "value",
+                                "required": true,
+                                "schema": {
+                                    "type": "string"
+                                },
+                                "description": "Valor a buscar en el campo especificado",
+                                "example": "Estudiar para examen"
+                            }
+                        ],
+                        "responses": {
+                            "200": {
+                                "description": "Tareas encontradas exitosamente",
+                                "content": {
+                                    "application/json": {
+                                        "schema": {
+                                            "type": "object",
+                                            "properties": {
+                                                "tasks": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "$ref": "#/components/schemas/Task"
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "put": {
+                        "summary": "Actualizar tarea por título",
+                        "description": "Actualiza una tarea existente buscándola por su título único",
+                        "tags": ["Tasks"],
+                        "security": [{"UserAuth": []}],
+                        "parameters": [
+                            {
+                                "in": "path",
+                                "name": "key",
+                                "required": true,
+                                "schema": {
+                                    "type": "string",
+                                    "enum": ["title"]
+                                },
+                                "description": "Campo por el cual buscar la tarea (usar 'title')",
+                                "example": "title"
+                            },
+                            {
+                                "in": "path",
+                                "name": "value",
+                                "required": true,
+                                "schema": {
+                                    "type": "string"
+                                },
+                                "description": "Título de la tarea a actualizar",
+                                "example": "Estudiar para examen"
+                            }
+                        ],
+                        "requestBody": {
+                            "required": true,
+                            "content": {
+                                "application/json": {
+                                    "schema": {
+                                        "type": "object",
+                                        "properties": {
+                                            "title": {
+                                                "type": "string",
+                                                "example": "Estudiar para examen final"
+                                            },
+                                            "description": {
+                                                "type": "string",
+                                                "example": "Repasar todos los capítulos"
+                                            },
+                                            "priority": {
+                                                "type": "string",
+                                                "enum": ["low", "medium", "high"],
+                                                "example": "high"
+                                            },
+                                            "completed": {
+                                                "type": "boolean",
+                                                "example": true
+                                            },
+                                            "dueDate": {
+                                                "type": "string",
+                                                "format": "date",
+                                                "example": "2024-01-20"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        "responses": {
+                            "200": {
+                                "description": "Tarea actualizada exitosamente"
+                            }
+                        }
+                    },
+                    "delete": {
+                        "summary": "Eliminar tarea por título",
+                        "description": "Elimina una tarea existente buscándola por su título único",
+                        "tags": ["Tasks"],
+                        "security": [{"UserAuth": []}],
+                        "parameters": [
+                            {
+                                "in": "path",
+                                "name": "key",
+                                "required": true,
+                                "schema": {
+                                    "type": "string",
+                                    "enum": ["title"]
+                                },
+                                "description": "Campo por el cual buscar la tarea (usar 'title')",
+                                "example": "title"
+                            },
+                            {
+                                "in": "path",
+                                "name": "value",
+                                "required": true,
+                                "schema": {
+                                    "type": "string"
+                                },
+                                "description": "Título de la tarea a eliminar",
+                                "example": "Estudiar para examen"
+                            }
+                        ],
+                        "responses": {
+                            "200": {
+                                "description": "Tarea eliminada exitosamente"
+                            }
+                        }
+                    }
+                },
+                "/tasks/schedules": {
+                    "get": {
+                        "summary": "Obtener todos los horarios del usuario",
+                        "description": "Retorna una lista de todos los horarios académicos del usuario",
+                        "tags": ["Schedules"],
+                        "security": [{"UserAuth": []}],
+                        "responses": {
+                            "200": {
+                                "description": "Lista de horarios obtenida exitosamente",
+                                "content": {
+                                    "application/json": {
+                                        "schema": {
+                                            "type": "object",
+                                            "properties": {
+                                                "schedules": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "$ref": "#/components/schemas/Schedule"
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "post": {
+                        "summary": "Crear un nuevo horario",
+                        "description": "Crea un nuevo horario académico asociado al usuario",
+                        "tags": ["Schedules"],
+                        "security": [{"UserAuth": []}],
+                        "requestBody": {
+                            "required": true,
+                            "content": {
+                                "application/json": {
+                                    "schema": {
+                                        "type": "object",
+                                        "required": ["title", "day", "startTime", "endTime"],
+                                        "properties": {
+                                            "title": {
+                                                "type": "string",
+                                                "description": "Título único del horario",
+                                                "example": "Clase de Matemáticas"
+                                            },
+                                            "description": {
+                                                "type": "string",
+                                                "example": "Álgebra lineal"
+                                            },
+                                            "subject": {
+                                                "type": "string",
+                                                "example": "Matemáticas"
+                                            },
+                                            "day": {
+                                                "type": "string",
+                                                "enum": ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"],
+                                                "example": "Lunes"
+                                            },
+                                            "startTime": {
+                                                "type": "string",
+                                                "pattern": "^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$",
+                                                "example": "08:00"
+                                            },
+                                            "endTime": {
+                                                "type": "string",
+                                                "pattern": "^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$",
+                                                "example": "10:00"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        "responses": {
+                            "201": {
+                                "description": "Horario creado exitosamente"
+                            }
+                        }
+                    }
+                },
+                "/tasks/schedules/{key}/{value}": {
+                    "get": {
+                        "summary": "Buscar horarios por campo específico",
+                        "description": "Busca horarios usando un campo dinámico. Se recomienda usar 'title' como campo principal.",
+                        "tags": ["Schedules"],
+                        "security": [{"UserAuth": []}],
+                        "parameters": [
+                            {
+                                "in": "path",
+                                "name": "key",
+                                "required": true,
+                                "schema": {
+                                    "type": "string",
+                                    "enum": ["title", "subject", "day"]
+                                },
+                                "description": "Campo por el cual buscar (se recomienda 'title')",
+                                "example": "title"
+                            },
+                            {
+                                "in": "path",
+                                "name": "value",
+                                "required": true,
+                                "schema": {
+                                    "type": "string"
+                                },
+                                "description": "Valor a buscar",
+                                "example": "Clase de Matemáticas"
+                            }
+                        ],
+                        "responses": {
+                            "200": {
+                                "description": "Horarios encontrados exitosamente"
+                            }
+                        }
+                    },
+                    "put": {
+                        "summary": "Actualizar horario por título",
+                        "description": "Actualiza un horario existente buscándolo por su título único",
+                        "tags": ["Schedules"],
+                        "security": [{"UserAuth": []}],
+                        "parameters": [
+                            {
+                                "in": "path",
+                                "name": "key",
+                                "required": true,
+                                "schema": {
+                                    "type": "string",
+                                    "enum": ["title"]
+                                },
+                                "description": "Campo por el cual buscar (usar 'title')",
+                                "example": "title"
+                            },
+                            {
+                                "in": "path",
+                                "name": "value",
+                                "required": true,
+                                "schema": {
+                                    "type": "string"
+                                },
+                                "description": "Título del horario a actualizar",
+                                "example": "Clase de Matemáticas"
+                            }
+                        ],
+                        "responses": {
+                            "200": {
+                                "description": "Horario actualizado exitosamente"
+                            }
+                        }
+                    },
+                    "delete": {
+                        "summary": "Eliminar horario por título",
+                        "description": "Elimina un horario existente buscándolo por su título único",
+                        "tags": ["Schedules"],
+                        "security": [{"UserAuth": []}],
+                        "parameters": [
+                            {
+                                "in": "path",
+                                "name": "key",
+                                "required": true,
+                                "schema": {
+                                    "type": "string",
+                                    "enum": ["title"]
+                                },
+                                "description": "Campo por el cual buscar (usar 'title')",
+                                "example": "title"
+                            },
+                            {
+                                "in": "path",
+                                "name": "value",
+                                "required": true,
+                                "schema": {
+                                    "type": "string"
+                                },
+                                "description": "Título del horario a eliminar",
+                                "example": "Clase de Matemáticas"
+                            }
+                        ],
+                        "responses": {
+                            "200": {
+                                "description": "Horario eliminado exitosamente"
+                            }
+                        }
+                    }
+                },
+                "/tasks/reminders": {
+                    "get": {
+                        "summary": "Obtener todos los recordatorios del usuario",
+                        "description": "Retorna una lista de todos los recordatorios del usuario",
+                        "tags": ["Reminders"],
+                        "security": [{"UserAuth": []}],
+                        "responses": {
+                            "200": {
+                                "description": "Lista de recordatorios obtenida exitosamente",
+                                "content": {
+                                    "application/json": {
+                                        "schema": {
+                                            "type": "object",
+                                            "properties": {
+                                                "reminders": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "$ref": "#/components/schemas/Reminder"
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "post": {
+                        "summary": "Crear un nuevo recordatorio",
+                        "description": "Crea un nuevo recordatorio asociado al usuario",
+                        "tags": ["Reminders"],
+                        "security": [{"UserAuth": []}],
+                        "requestBody": {
+                            "required": true,
+                            "content": {
+                                "application/json": {
+                                    "schema": {
+                                        "type": "object",
+                                        "required": ["title", "dateTime"],
+                                        "properties": {
+                                            "title": {
+                                                "type": "string",
+                                                "description": "Título único del recordatorio",
+                                                "example": "Examen de Física"
+                                            },
+                                            "description": {
+                                                "type": "string",
+                                                "example": "No olvidar calculadora"
+                                            },
+                                            "reminderType": {
+                                                "type": "string",
+                                                "enum": ["exam", "assignment", "meeting", "personal"],
+                                                "example": "exam"
+                                            },
+                                            "dateTime": {
+                                                "type": "string",
+                                                "format": "date-time",
+                                                "example": "2024-01-20T09:00:00Z"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        "responses": {
+                            "201": {
+                                "description": "Recordatorio creado exitosamente"
+                            }
+                        }
+                    }
+                },
+                "/tasks/reminders/{key}/{value}": {
+                    "get": {
+                        "summary": "Buscar recordatorios por campo específico",
+                        "description": "Busca recordatorios usando un campo dinámico. Se recomienda usar 'title' como campo principal.",
+                        "tags": ["Reminders"],
+                        "security": [{"UserAuth": []}],
+                        "parameters": [
+                            {
+                                "in": "path",
+                                "name": "key",
+                                "required": true,
+                                "schema": {
+                                    "type": "string",
+                                    "enum": ["title", "reminderType", "completed"]
+                                },
+                                "description": "Campo por el cual buscar (se recomienda 'title')",
+                                "example": "title"
+                            },
+                            {
+                                "in": "path",
+                                "name": "value",
+                                "required": true,
+                                "schema": {
+                                    "type": "string"
+                                },
+                                "description": "Valor a buscar",
+                                "example": "Examen de Física"
+                            }
+                        ],
+                        "responses": {
+                            "200": {
+                                "description": "Recordatorios encontrados exitosamente"
+                            }
+                        }
+                    },
+                    "put": {
+                        "summary": "Actualizar recordatorio por título",
+                        "description": "Actualiza un recordatorio existente buscándolo por su título único",
+                        "tags": ["Reminders"],
+                        "security": [{"UserAuth": []}],
+                        "parameters": [
+                            {
+                                "in": "path",
+                                "name": "key",
+                                "required": true,
+                                "schema": {
+                                    "type": "string",
+                                    "enum": ["title"]
+                                },
+                                "description": "Campo por el cual buscar (usar 'title')",
+                                "example": "title"
+                            },
+                            {
+                                "in": "path",
+                                "name": "value",
+                                "required": true,
+                                "schema": {
+                                    "type": "string"
+                                },
+                                "description": "Título del recordatorio a actualizar",
+                                "example": "Examen de Física"
+                            }
+                        ],
+                        "responses": {
+                            "200": {
+                                "description": "Recordatorio actualizado exitosamente"
+                            }
+                        }
+                    },
+                    "delete": {
+                        "summary": "Eliminar recordatorio por título",
+                        "description": "Elimina un recordatorio existente buscándolo por su título único",
+                        "tags": ["Reminders"],
+                        "security": [{"UserAuth": []}],
+                        "parameters": [
+                            {
+                                "in": "path",
+                                "name": "key",
+                                "required": true,
+                                "schema": {
+                                    "type": "string",
+                                    "enum": ["title"]
+                                },
+                                "description": "Campo por el cual buscar (usar 'title')",
+                                "example": "title"
+                            },
+                            {
+                                "in": "path",
+                                "name": "value",
+                                "required": true,
+                                "schema": {
+                                    "type": "string"
+                                },
+                                "description": "Título del recordatorio a eliminar",
+                                "example": "Examen de Física"
+                            }
+                        ],
+                        "responses": {
+                            "200": {
+                                "description": "Recordatorio eliminado exitosamente"
+                            }
+                        }
+                    }
+                }
+            }
+        };
+
+        // Inicializar Swagger UI
+        SwaggerUIBundle({
+            url: '',
+            spec: swaggerSpec,
+            dom_id: '#swagger-ui',
+            deepLinking: true,
+            presets: [
+                SwaggerUIBundle.presets.apis,
+                SwaggerUIStandalonePreset
+            ],
+            plugins: [
+                SwaggerUIBundle.plugins.DownloadUrl
+            ],
+            layout: "StandaloneLayout",
+            persistAuthorization: true,
+            displayRequestDuration: true,
+            docExpansion: "none",
+            filter: true,
+            showExtensions: true,
+            showCommonExtensions: true,
+            tryItOutEnabled: true
+        });
+    </script>
+</body>
+</html>
